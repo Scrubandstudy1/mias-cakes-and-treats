@@ -233,7 +233,6 @@ as $
     where id = order_uuid
   );
 $;
-
 grant execute on function public.mia_order_exists(uuid) to anon, authenticated;
 
 drop policy if exists "Public can add items to orders" on public.order_items;
