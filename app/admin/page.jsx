@@ -56,7 +56,7 @@ export default function AdminPage() {
       email: ADMIN_EMAIL,
       options: { emailRedirectTo: window.location.origin + "/admin" },
     });
-    setNotice(error ? "We couldn't send the sign-in link. Please try again." : "A secure sign-in link has been sent. Open the newest email on this device.");
+    setNotice(error ? "Sign-in error: " + error.message : "A secure sign-in link has been sent. Open the newest email on this device.");
     setSending(false);
   }
 
