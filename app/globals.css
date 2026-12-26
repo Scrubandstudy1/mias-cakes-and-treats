@@ -79,3 +79,36 @@ h2 { font-family: 'Playfair Display', serif; font-size: clamp(38px, 5vw, 58px); 
   .about-stamp b { font-size: 11px; }
   .order-card { padding: 65px 20px; }
 }
+/* Customer order form */
+.customer-order-form { max-width: 680px; margin: 38px auto 0; padding: clamp(22px, 4vw, 38px); text-align: left; background: #fffafd; border: 1px solid #f1a8c4; border-radius: 18px; box-shadow: 0 12px 35px #8b34521a; }
+.customer-order-form label { display: grid; gap: 8px; color: var(--ink); font-size: 12px; font-weight: 700; }
+.customer-order-form input:not([type="checkbox"]):not([type="radio"]), .customer-order-form select, .customer-order-form textarea { width: 100%; min-width: 0; padding: 13px 14px; border: 1px solid #edbfd0; border-radius: 10px; background: #fff; color: var(--ink); font: 13px 'DM Sans', sans-serif; outline: none; }
+.customer-order-form input:focus, .customer-order-form select:focus, .customer-order-form textarea:focus { border-color: #d76e99; box-shadow: 0 0 0 3px #ffd9e780; }
+.customer-order-form textarea { resize: vertical; }
+.form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin-bottom: 18px; }
+.form-fieldset { min-width: 0; margin: 20px 0; padding: 18px; border: 1px solid #f0bfd1; border-radius: 13px; }
+.form-fieldset legend { padding: 0 8px; color: #a94370; font-family: 'Playfair Display', serif; font-size: 19px; }
+.product-choices { display: grid; gap: 10px; margin-bottom: 18px; }
+.product-choice { padding: 12px; border-radius: 10px; background: #fff0f6; }
+.product-check { display: flex !important; grid-template-columns: auto 1fr auto; align-items: center; gap: 12px !important; }
+.product-check input, .choice-row input { accent-color: #c95f8c; width: 17px; height: 17px; }
+.product-check span { display: grid; gap: 3px; flex: 1; }
+.product-check small { color: var(--muted); font-weight: 400; line-height: 1.4; }
+.product-check b { font-size: 12px; }
+.quantity-control { max-width: 180px; margin: 12px 0 0 auto; }
+.quantity-control input { padding: 9px !important; }
+.full-field { display: grid; margin: 16px 0; }
+.choice-row { display: flex; gap: 25px; margin: 5px 0 18px; }
+.choice-row label { display: flex; align-items: center; gap: 8px; }
+.form-hint, .order-loading { color: var(--muted); font-size: 11px; line-height: 1.6; }
+.form-message { padding: 13px 15px; margin: 16px 0; border-radius: 10px; background: #fce5ee; color: #6e2947; font-size: 12px; line-height: 1.6; }
+.form-warning { background: #fff0d8; color: #754b18; }
+.order-submit { border: 0; cursor: pointer; margin-top: 8px; }
+.order-submit:disabled { opacity: .6; cursor: wait; }
+.customer-order-form .small-note { text-align: center; }
+@media (max-width: 600px) {
+  .form-grid { grid-template-columns: 1fr; gap: 14px; }
+  .customer-order-form { padding: 20px 16px; }
+  .form-fieldset { padding: 14px; }
+  .choice-row { flex-wrap: wrap; }
+}
