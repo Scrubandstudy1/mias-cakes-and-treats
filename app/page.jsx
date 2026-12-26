@@ -1,3 +1,5 @@
+import OrderForm from "./OrderForm";
+
 const navItems = [
   ["Home", "#home"],
   ["About", "#about"],
@@ -51,8 +53,8 @@ export default function Home() {
           <p className="eyebrow">YOUR NEXT SWEET MOMENT</p>
           <h2>Something lovely<br />is <em>waiting for you.</em></h2>
           <p className="order-notice">Please place your orders at least one week in advance.</p>
-          <a className="button button-dark" href="https://wa.me/260971607591">Chat with Mia to order <span>↗</span></a>
           <p className="small-note">Custom treats, thoughtful details, and sweetness made just for you.</p>
+          <OrderForm />
         </div>
       </section>
 
