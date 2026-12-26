@@ -161,3 +161,25 @@ h2 { font-family: 'Playfair Display', serif; font-size: clamp(38px, 5vw, 58px); 
   .admin-block-form { align-items: stretch; flex-direction: column; }
   .admin-login { padding: 25px 20px; }
 }
+
+/* Expanded menu categories and configurable cake tiers */
+.admin-product-add-expanded { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.admin-tier-entry { grid-column: 1 / -1; }
+.admin-tier-entry small { color: var(--muted); font-size: 10px; font-weight: 400; line-height: 1.5; }
+.admin-product-column { display: grid; gap: 12px; }
+.admin-product-main { display: flex; justify-content: space-between; align-items: center; gap: 15px; }
+.admin-tier-list { padding: 12px; border-radius: 10px; background: #fff0f6; }
+.admin-tier-heading { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 8px; font-size: 12px; }
+.admin-tier-toggle { display: flex !important; align-items: center; grid-template-columns: auto 1fr auto; gap: 10px !important; padding: 7px 0; border-top: 1px solid #f5dce6; }
+.admin-tier-toggle input { width: 16px; height: 16px; accent-color: #c95f8c; }
+.admin-tier-toggle span { flex: 1; }
+.admin-tier-toggle b { font-size: 11px; }
+.menu-category { margin: 14px 0 22px; }
+.menu-category h3 { margin: 0 0 10px; color: #a94370; font: 600 18px 'Playfair Display', serif; }
+.product-options { margin: 12px 0 0 29px; max-width: 240px; }
+.product-options select { width: 100%; padding: 10px; border: 1px solid #edbfd0; border-radius: 9px; background: white; color: var(--ink); font: 12px 'DM Sans', sans-serif; }
+@media (max-width: 760px) {
+  .admin-product-add-expanded { grid-template-columns: 1fr; }
+  .admin-tier-entry { grid-column: auto; }
+  .admin-product-main { align-items: flex-start; flex-direction: column; }
+}
