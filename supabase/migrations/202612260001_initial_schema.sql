@@ -219,12 +219,29 @@ on public.customer_orders for all to authenticated
 using (public.is_mia_admin())
 with check (public.is_mia_admin());
 
+-- A narrowly scoped security-definer helper lets the public order-item
+-- insert policy verify a parent order without granting public order reads.
+create or replace function public.mia_order_exists(order_uuid uuid)
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $
+  select exists (
+    select 1 from public.customer_orders
+    where id = order_uuid
+  );
+$;
+
+grant execute on function public.mia_order_exists(uuid) to anon, authenticated;
+
 drop policy if exists "Public can add items to orders" on public.order_items;
 create policy "Public can add items to orders"
 on public.order_items for insert to anon, authenticated
 with check (
   quantity between 1 and 500
-  and exists (select 1 from public.customer_orders o where o.id = order_id)
+  and public.mia_order_exists(order_id)
 );
 
 drop policy if exists "Admin manages order items" on public.order_items;
