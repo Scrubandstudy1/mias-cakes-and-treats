@@ -6,6 +6,21 @@ import { supabase } from "../../lib/supabase";
 const ADMIN_EMAIL = "miascakesandtreats0@gmail.com";
 const DAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 
+function parseTiers(value) {
+  if (!value.trim()) return [];
+  return value.split(",").map((part) => {
+    const match = part.trim().match(/^(\d+)\s*(?:-?\s*tier)?\s*:\s*(\d+(?:\.\d{1,2})?)$/i);
+    if (!match) return null;
+    return { label: Number(match[1]) + "-tier", price: Number(match[2]), available: true };
+  });
+}
+
+function tierText(tiers) {
+  return (Array.isArray(tiers) ? tiers : []).map((tier) =>
+    tier.label.replace(/-tier$/i, "") + ":" + tier.price
+  ).join(", ");
+}
+
 export default function AdminPage() {
   const [user, setUser] = useState(null);
   const [checking, setChecking] = useState(true);
@@ -15,7 +30,7 @@ export default function AdminPage() {
   const [days, setDays] = useState([]);
   const [blocked, setBlocked] = useState([]);
   const [bookingsOpen, setBookingsOpen] = useState(true);
-  const [newProduct, setNewProduct] = useState({ name: "", description: "", price: "" });
+  const [newProduct, setNewProduct] = useState({ name: "", category: "Cakes", description: "", price: "", tiers: "" });
   const [blockDate, setBlockDate] = useState("");
   const [busy, setBusy] = useState(false);
 
@@ -41,7 +56,7 @@ export default function AdminPage() {
       email: ADMIN_EMAIL,
       options: { emailRedirectTo: window.location.origin + "/admin" },
     });
-    setNotice(error ? "We couldn't send the sign-in link. Please try again." : "A secure sign-in link has been sent to the admin email inbox. Open it on this device to continue.");
+    setNotice(error ? "We couldn't send the sign-in link. Please try again." : "A secure sign-in link has been sent. Open the newest email on this device.");
     setSending(false);
   }
 
@@ -54,7 +69,7 @@ export default function AdminPage() {
       supabase.from("booking_settings").select("bookings_open").eq("id", 1).single(),
     ]);
     const error = p.error || d.error || b.error || s.error;
-    if (error) setNotice("Some dashboard information could not be loaded. Please refresh and sign in again if needed.");
+    if (error) setNotice("Dashboard load issue: " + error.message);
     setProducts(p.data || []);
     setDays(d.data || []);
     setBlocked(b.data || []);
@@ -66,48 +81,71 @@ export default function AdminPage() {
 
   async function addProduct(event) {
     event.preventDefault();
-    if (!newProduct.name.trim()) return;
+    if (!newProduct.name.trim() || !newProduct.category.trim()) return;
+    const tiers = parseTiers(newProduct.tiers);
+    if (newProduct.tiers.trim() && (tiers.some((tier) => !tier) || tiers.length === 0)) {
+      setNotice("Cake tiers must use this format: 1:350, 2:600, 3:850 (tier:price in kwacha).");
+      return;
+    }
     const { error } = await supabase.from("products").insert({
       name: newProduct.name.trim(),
+      category: newProduct.category.trim(),
       description: newProduct.description.trim() || null,
       price: newProduct.price === "" ? null : Number(newProduct.price),
+      tier_options: tiers,
       display_order: products.length,
       is_available: true,
     });
-    setNotice(error ? "Couldn't add that product. Please check the details and try again." : "Product added to the menu.");
-    if (!error) { setNewProduct({ name: "", description: "", price: "" }); await loadDashboard(); }
+    setNotice(error ? "Couldn't add that menu item: " + error.message : "Menu item added.");
+    if (!error) { setNewProduct({ name: "", category: newProduct.category, description: "", price: "", tiers: "" }); await loadDashboard(); }
   }
 
   async function updateProduct(id, changes) {
     const { error } = await supabase.from("products").update(changes).eq("id", id);
-    setNotice(error ? "Couldn't update the product." : "Product updated.");
+    setNotice(error ? "Couldn't update the menu item: " + error.message : "Menu item updated.");
     if (!error) await loadDashboard();
   }
 
+  async function editTiers(product) {
+    const current = tierText(product.tier_options);
+    const entered = window.prompt("Enter available cake tiers and prices in ZMW, e.g. 1:350, 2:600, 3:850. Leave blank to remove tier choices.", current);
+    if (entered === null) return;
+    const tiers = parseTiers(entered);
+    if (entered.trim() && (tiers.some((tier) => !tier) || tiers.length === 0)) {
+      setNotice("Please use the format 1:350, 2:600, 3:850.");
+      return;
+    }
+    await updateProduct(product.id, { tier_options: tiers });
+  }
+
+  async function toggleTier(product, index, available) {
+    const tiers = [...(product.tier_options || [])];
+    tiers[index] = { ...tiers[index], available };
+    await updateProduct(product.id, { tier_options: tiers });
+  }
+
   async function removeProduct(id) {
-    if (!window.confirm("Remove this product from the menu? Existing order records will be kept.")) return;
+    if (!window.confirm("Remove this item from the menu? Existing order records will be kept.")) return;
     const { error } = await supabase.from("products").delete().eq("id", id);
-    setNotice(error ? "Couldn't remove the product." : "Product removed.");
+    setNotice(error ? "Couldn't remove the item: " + error.message : "Menu item removed.");
     if (!error) await loadDashboard();
   }
 
   async function saveDay(day) {
     const slots = String(day.time_slots || "").split(",").map((x) => x.trim()).filter(Boolean);
     const valid = slots.every((x) => /^([01]\d|2[0-3]):[0-5]\d$/.test(x));
-    if (!valid) { setNotice("Please enter times in 24-hour format, separated by commas (for example 09:00, 12:30, 15:00)."); return; }
+    if (!valid) { setNotice("Use 24-hour times separated by commas, e.g. 09:00, 12:30, 15:00."); return; }
     const { error } = await supabase.from("weekly_availability").upsert({
-      weekday: day.weekday,
-      is_available: day.is_available,
-      time_slots: slots,
+      weekday: day.weekday, is_available: day.is_available, time_slots: slots,
     }, { onConflict: "weekday" });
-    setNotice(error ? "Couldn't save this day's availability." : DAYS[day.weekday] + " availability saved.");
+    setNotice(error ? "Couldn't save " + DAYS[day.weekday] + ": " + error.message : DAYS[day.weekday] + " availability saved.");
     if (!error) await loadDashboard();
   }
 
   async function toggleBookings() {
     const next = !bookingsOpen;
     const { error } = await supabase.from("booking_settings").update({ bookings_open: next }).eq("id", 1);
-    setNotice(error ? "Couldn't update booking status." : next ? "Online bookings are now open." : "Online bookings are now paused.");
+    setNotice(error ? "Couldn't update booking status: " + error.message : next ? "Online bookings are now open." : "Online bookings are now paused.");
     if (!error) setBookingsOpen(next);
   }
 
@@ -115,32 +153,29 @@ export default function AdminPage() {
     event.preventDefault();
     if (!blockDate) return;
     const { error } = await supabase.from("blocked_dates").insert({ blocked_date: blockDate, reason: "Unavailable" });
-    setNotice(error ? "Couldn't block this date. It may already be blocked." : "Date blocked.");
+    setNotice(error ? "Couldn't block this date: " + error.message : "Date blocked. Customers will not be able to submit orders for it.");
     if (!error) { setBlockDate(""); await loadDashboard(); }
   }
 
   async function unblockDate(date) {
     const { error } = await supabase.from("blocked_dates").delete().eq("blocked_date", date);
-    setNotice(error ? "Couldn't reopen that date." : "Date reopened.");
+    setNotice(error ? "Couldn't reopen that date: " + error.message : "Date reopened.");
     if (!error) await loadDashboard();
   }
 
   if (checking) return <main className="admin-shell"><p>Checking secure admin access…</p></main>;
   if (!user) return (
-    <main className="admin-shell">
-      <section className="admin-login">
-        <p className="eyebrow">MIA'S CAKES & TREATS</p>
-        <h1>Admin <em>sign in</em></h1>
-        <p>This private area is only for the website owner.</p>
-        <form onSubmit={login}>
-          <label>Admin email<input type="email" value={ADMIN_EMAIL} readOnly /></label>
-          <button className="button button-dark" disabled={sending}>{sending ? "Sending secure link…" : "Email me a sign-in link"}</button>
-        </form>
-        {notice && <p className="form-message" role="status">{notice}</p>}
-        <a className="admin-back" href="/">← Back to the website</a>
-      </section>
-    </main>
+    <main className="admin-shell"><section className="admin-login">
+      <p className="eyebrow">MIA'S CAKES & TREATS</p><h1>Admin <em>sign in</em></h1>
+      <p>This private area is only for the website owner.</p>
+      <form onSubmit={login}><label>Admin email<input type="email" value={ADMIN_EMAIL} readOnly /></label>
+        <button className="button button-dark" disabled={sending}>{sending ? "Sending secure link…" : "Email me a sign-in link"}</button></form>
+      {notice && <p className="form-message" role="status">{notice}</p>}
+      <a className="admin-back" href="/">← Back to the website</a>
+    </section></main>
   );
+
+  const categories = [...new Set(products.map((p) => p.category || "Other Treats"))];
 
   return (
     <main className="admin-shell">
@@ -150,44 +185,48 @@ export default function AdminPage() {
       {busy && <p>Refreshing dashboard…</p>}
 
       <section className="admin-panel">
-        <div className="admin-panel-heading"><div><p className="eyebrow">YOUR PRODUCTS</p><h2>Manage the <em>menu</em></h2></div></div>
-        <form className="admin-product-add" onSubmit={addProduct}>
-          <label>Product name<input required value={newProduct.name} onChange={(e) => setNewProduct({ ...newProduct, name: e.target.value })} placeholder="e.g. Vanilla cupcakes" /></label>
-          <label>Description<input value={newProduct.description} onChange={(e) => setNewProduct({ ...newProduct, description: e.target.value })} placeholder="Short description (optional)" /></label>
-          <label>Price (K)<input type="number" min="0" step="0.01" value={newProduct.price} onChange={(e) => setNewProduct({ ...newProduct, price: e.target.value })} placeholder="Optional" /></label>
-          <button className="button button-dark">Add product</button>
+        <div className="admin-panel-heading"><div><p className="eyebrow">YOUR FULL MENU</p><h2>Manage cakes & <em>treats</em></h2></div></div>
+        <p className="admin-help">Add any kind of treat Mia makes. Categories are flexible—examples include Cakes, Cupcakes, Cookies, Brownies, Doughnuts, Desserts and Other Treats.</p>
+        <form className="admin-product-add admin-product-add-expanded" onSubmit={addProduct}>
+          <label>Item name<input required value={newProduct.name} onChange={(e) => setNewProduct({ ...newProduct, name: e.target.value })} placeholder="e.g. Vanilla birthday cake" /></label>
+          <label>Category<input required list="mia-categories" value={newProduct.category} onChange={(e) => setNewProduct({ ...newProduct, category: e.target.value })} placeholder="e.g. Cakes, Cookies" /><datalist id="mia-categories">{categories.map((category) => <option key={category} value={category} />)}</datalist></label>
+          <label>Description<input value={newProduct.description} onChange={(e) => setNewProduct({ ...newProduct, description: e.target.value })} placeholder="Flavour, size or details" /></label>
+          <label>Base price (K)<input type="number" min="0" step="0.01" value={newProduct.price} onChange={(e) => setNewProduct({ ...newProduct, price: e.target.value })} placeholder="For non-tier items" /></label>
+          <label className="admin-tier-entry">Cake tier prices (optional)<input value={newProduct.tiers} onChange={(e) => setNewProduct({ ...newProduct, tiers: e.target.value })} placeholder="1:350, 2:600, 3:850" /><small>Enter tier:price pairs in Zambian Kwacha. Mia can enable or disable each tier later.</small></label>
+          <button className="button button-dark">Add menu item</button>
         </form>
         <div className="admin-list">
-          {products.length === 0 && <p>No products added yet. Add the first item above.</p>}
-          {products.map((product) => <div className="admin-product" key={product.id}>
-            <div><strong>{product.name}</strong><small>{product.description || "No description"} · {product.price === null ? "Price on request" : "K" + Number(product.price).toFixed(2)}</small></div>
-            <div className="admin-actions"><button onClick={() => updateProduct(product.id, { is_available: !product.is_available })}>{product.is_available ? "Hide" : "Show"}</button><button className="danger" onClick={() => removeProduct(product.id)}>Remove</button></div>
+          {products.length === 0 && <p>No menu items yet. Add Mia's first item above.</p>}
+          {products.map((product) => <div className="admin-product admin-product-column" key={product.id}>
+            <div className="admin-product-main"><div><strong>{product.name}</strong><small>{product.category || "Other Treats"} · {product.description || "No description"} · {product.price === null ? "Price on request" : "K" + Number(product.price).toFixed(2)}</small></div>
+              <div className="admin-actions"><button onClick={() => updateProduct(product.id, { is_available: !product.is_available })}>{product.is_available ? "Hide item" : "Show item"}</button><button className="danger" onClick={() => removeProduct(product.id)}>Remove</button></div></div>
+            {(product.tier_options || []).length > 0 || (product.category || "").toLowerCase() === "cakes" ? <div className="admin-tier-list"><div className="admin-tier-heading"><strong>Cake tier options</strong><button className="admin-save" onClick={() => editTiers(product)}>Edit tiers & prices</button></div>
+              {(product.tier_options || []).map((tier, index) => <label className="admin-tier-toggle" key={tier.label + index}><input type="checkbox" checked={tier.available !== false} onChange={(e) => toggleTier(product, index, e.target.checked)} /><span>{tier.label}</span><b>K{Number(tier.price).toFixed(2)}</b></label>)}
+              {(product.tier_options || []).length === 0 && <small>No tier options set yet. Add them with “Edit tiers & prices”.</small>}
+            </div> : null}
           </div>)}
         </div>
       </section>
 
       <section className="admin-panel">
         <div className="admin-panel-heading"><div><p className="eyebrow">BOOKING CONTROL</p><h2>Weekly <em>availability</em></h2></div></div>
-        <p className="admin-help">Choose the days you accept orders and enter the available time slots. Use 24-hour time, separated by commas.</p>
-        <div className="admin-days">
-          {days.map((day) => <div className="admin-day" key={day.weekday}>
-            <label className="admin-day-toggle"><input type="checkbox" checked={day.is_available} onChange={(e) => setDays((current) => current.map((x) => x.weekday === day.weekday ? { ...x, is_available: e.target.checked } : x))} /><strong>{DAYS[day.weekday]}</strong></label>
-            <label className="admin-time-label">Available times<input value={Array.isArray(day.time_slots) ? day.time_slots.join(", ") : ""} onChange={(e) => setDays((current) => current.map((x) => x.weekday === day.weekday ? { ...x, time_slots: e.target.value } : x))} placeholder="09:00, 12:00, 15:00" /></label>
-            <button className="admin-save" onClick={() => saveDay(day)}>Save day</button>
-          </div>)}
-        </div>
+        <p className="admin-help">For each day, switch availability on or off and edit the exact collection/delivery times. Use 24-hour time, separated by commas. Example: 09:00, 12:30, 15:00.</p>
+        <div className="admin-days">{days.map((day) => <div className="admin-day" key={day.weekday}>
+          <label className="admin-day-toggle"><input type="checkbox" checked={day.is_available} onChange={(e) => setDays((current) => current.map((x) => x.weekday === day.weekday ? { ...x, is_available: e.target.checked } : x))} /><strong>{DAYS[day.weekday]}</strong></label>
+          <label className="admin-time-label">Available times<input value={Array.isArray(day.time_slots) ? day.time_slots.join(", ") : ""} onChange={(e) => setDays((current) => current.map((x) => x.weekday === day.weekday ? { ...x, time_slots: e.target.value } : x))} placeholder="09:00, 12:00, 15:00" /></label>
+          <button className="admin-save" onClick={() => saveDay(day)}>Save {DAYS[day.weekday]}</button>
+        </div>)}</div>
       </section>
 
       <section className="admin-panel">
         <div className="admin-panel-heading"><div><p className="eyebrow">SPECIAL CLOSURES</p><h2>Block a <em>date</em></h2></div></div>
+        <p className="admin-help">Blocked dates are rejected by the booking system, even if a customer has an old page open.</p>
         <form className="admin-block-form" onSubmit={addBlockedDate}><label>Unavailable date<input type="date" required value={blockDate} onChange={(e) => setBlockDate(e.target.value)} /></label><button className="button button-dark">Block date</button></form>
         {blocked.length === 0 ? <p className="admin-help">No dates are currently blocked.</p> : blocked.map((row) => <div className="admin-product" key={row.blocked_date}><strong>{row.blocked_date}</strong><button className="admin-save" onClick={() => unblockDate(row.blocked_date)}>Reopen date</button></div>)}
       </section>
 
-      <section className="admin-panel admin-booking-status">
-        <div><p className="eyebrow">TEMPORARY CLOSURE</p><h2>Online bookings are <em>{bookingsOpen ? "open" : "paused"}</em></h2><p className="admin-help">Pause all new online orders whenever you need a break.</p></div>
-        <button className="button button-dark" onClick={toggleBookings}>{bookingsOpen ? "Pause bookings" : "Reopen bookings"}</button>
-      </section>
+      <section className="admin-panel admin-booking-status"><div><p className="eyebrow">TEMPORARY CLOSURE</p><h2>Online bookings are <em>{bookingsOpen ? "open" : "paused"}</em></h2><p className="admin-help">Pause all new online orders whenever needed.</p></div>
+        <button className="button button-dark" onClick={toggleBookings}>{bookingsOpen ? "Pause bookings" : "Reopen bookings"}</button></section>
       <a className="admin-back" href="/">← View customer website</a>
     </main>
   );
