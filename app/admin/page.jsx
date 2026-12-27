@@ -180,8 +180,8 @@ export default function AdminPage() {
 
   async function saveBusinessContact(event) {
     event.preventDefault();
-    const digits = whatsappNumber.replace(/\\D/g, "");
-    if (!/^\\d{8,15}$/.test(digits)) {
+    const digits = whatsappNumber.replace(/\D/g, "");
+    if (!/^\d{8,15}$/.test(digits)) {
       setNotice("Enter a valid WhatsApp number with country code, using digits only or a leading +. Example: +260971607591.");
       return;
     }
