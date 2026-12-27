@@ -133,31 +133,45 @@ export default function AdminPage() {
   }
 
   async function saveWeeklySchedule() {
-    const schedule = [...days].sort((a, b) => a.weekday - b.weekday);
-    if (schedule.length !== 7) {
-      setNotice("The weekly schedule is incomplete. Please refresh the dashboard and try again.");
-      return;
-    }
-    const rows = [];
-    for (const day of schedule) {
-      const opensAt = String(day.opens_at || "").slice(0, 5);
-      const closesAt = String(day.closes_at || "").slice(0, 5);
-      if (day.is_available && (!opensAt || !closesAt || opensAt >= closesAt)) {
-        setNotice("Please choose valid opening and closing hours for " + DAYS[day.weekday] + ".");
+    if (savingSchedule) return;
+    setSavingSchedule(true);
+    setNotice("Checking the weekly schedule…");
+    try {
+      const schedule = [...days].sort((a, b) => Number(a.weekday) - Number(b.weekday));
+      const weekdays = new Set(schedule.map((day) => Number(day.weekday)));
+      if (schedule.length !== 7 || weekdays.size !== 7 || [...Array(7).keys()].some((day) => !weekdays.has(day))) {
+        setNotice("The weekly schedule did not load all seven days. Please refresh this page and try again.");
         return;
       }
-      rows.push({
-        weekday: day.weekday,
-        is_available: Boolean(day.is_available),
-        opens_at: day.is_available ? opensAt : null,
-        closes_at: day.is_available ? closesAt : null,
-      });
+      const rows = [];
+      for (const day of schedule) {
+        const weekday = Number(day.weekday);
+        const opensAt = String(day.opens_at || "").trim().slice(0, 5);
+        const closesAt = String(day.closes_at || "").trim().slice(0, 5);
+        if (day.is_available && (!opensAt || !closesAt || opensAt >= closesAt)) {
+          setNotice("Please check the opening and closing times for " + DAYS[weekday] + ". The closing time must be later than the opening time.");
+          return;
+        }
+        rows.push({
+          weekday,
+          is_available: Boolean(day.is_available),
+          opens_at: day.is_available ? opensAt : null,
+          closes_at: day.is_available ? closesAt : null,
+        });
+      }
+      setNotice("Saving weekly schedule…");
+      const { error } = await supabase.from("weekly_availability").upsert(rows, { onConflict: "weekday" });
+      if (error) {
+        setNotice("Couldn't save the weekly schedule: " + error.message);
+        return;
+      }
+      setNotice("Weekly schedule saved. Mia's selected working days and hours will stay in place until she changes them.");
+      await loadDashboard();
+    } catch (error) {
+      setNotice("Something interrupted the save: " + (error?.message || "Please try again."));
+    } finally {
+      setSavingSchedule(false);
     }
-    setSavingSchedule(true);
-    const { error } = await supabase.from("weekly_availability").upsert(rows, { onConflict: "weekday" });
-    setNotice(error ? "Couldn't save the weekly schedule: " + error.message : "Weekly schedule saved. Mia's selected working days and hours will stay in place until she changes them.");
-    setSavingSchedule(false);
-    if (!error) await loadDashboard();
   }
 
   async function toggleBookings() {
@@ -236,7 +250,7 @@ export default function AdminPage() {
             <label className="admin-time-label">Closes at<input type="time" value={String(day.closes_at || "").slice(0, 5)} onChange={(e) => setDays((current) => current.map((x) => x.weekday === day.weekday ? { ...x, closes_at: e.target.value } : x))} disabled={!day.is_available} /></label>
           </div>
         </div>)}</div>
-        <button className="button button-dark" onClick={saveWeeklySchedule} disabled={savingSchedule || busy}>
+        <button className="button button-dark" onClick={saveWeeklySchedule} disabled={savingSchedule}>
           {savingSchedule ? "Saving weekly schedule…" : "Save weekly schedule"}
         </button>
       </section>
