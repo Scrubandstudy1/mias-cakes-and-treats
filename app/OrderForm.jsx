@@ -18,6 +18,7 @@ export default function OrderForm() {
   const [availability, setAvailability] = useState([]);
   const [blockedDates, setBlockedDates] = useState([]);
   const [bookingsOpen, setBookingsOpen] = useState(true);
+  const [businessWhatsapp, setBusinessWhatsapp] = useState("");
   const [minimumNotice, setMinimumNotice] = useState(7);
   const [loadingOptions, setLoadingOptions] = useState(true);
   const [optionsError, setOptionsError] = useState("");
@@ -45,19 +46,21 @@ export default function OrderForm() {
       setLoadingOptions(false);
       return;
     }
-    const [p, a, b, s] = await Promise.all([
+    const [p, a, b, s, contact] = await Promise.all([
       supabase.from("products").select("id,name,category,description,price,tier_options").eq("is_available", true).order("display_order"),
       supabase.from("weekly_availability").select("weekday,is_available,opens_at,closes_at"),
       supabase.from("blocked_dates").select("blocked_date"),
       supabase.from("booking_settings").select("bookings_open,minimum_notice_days").eq("id", 1).maybeSingle(),
+      supabase.from("business_settings").select("whatsapp_number").eq("id", 1).maybeSingle(),
     ]);
-    const error = p.error || a.error || b.error || s.error;
+    const error = p.error || a.error || b.error || s.error || contact.error;
     if (error) setOptionsError("We couldn't load the current menu or collection times. Please refresh or contact Mia on WhatsApp.");
     setProducts(p.data || []);
     setAvailability(a.data || []);
     setBlockedDates((b.data || []).map((row) => row.blocked_date));
     setBookingsOpen(s.data?.bookings_open ?? true);
     setMinimumNotice(s.data?.minimum_notice_days ?? 7);
+    setBusinessWhatsapp(contact.data?.whatsapp_number || "");
     setLoadingOptions(false);
   }
 
@@ -116,8 +119,9 @@ export default function OrderForm() {
       supabase.from("blocked_dates").select("blocked_date"),
       supabase.from("weekly_availability").select("weekday,is_available,opens_at,closes_at"),
       supabase.from("booking_settings").select("bookings_open,minimum_notice_days").eq("id", 1).maybeSingle(),
+      supabase.from("business_settings").select("whatsapp_number").eq("id", 1).maybeSingle(),
     ]);
-    if (latestBlocked.error || latestAvailability.error || latestSettings.error) {
+    if (latestBlocked.error || latestAvailability.error || latestSettings.error || latestContact.error) {
       setMessage("We couldn't verify Mia's latest availability. Please refresh the page and try again.");
       return;
     }
@@ -136,6 +140,8 @@ export default function OrderForm() {
       setMessage(freshBlocked.includes(selectedDate) ? "That date has been blocked by Mia. Please choose another date." : "That date or time is no longer available. Please choose another option.");
       return;
     }
+    const destinationNumber = String(latestContact.data?.whatsapp_number || businessWhatsapp).replace(/\\D/g, "");
+    if (!/^\\d{8,15}$/.test(destinationNumber)) { setMessage("Mia’s WhatsApp contact number is not available yet. Please contact the business directly before submitting."); return; }
     if (fulfilment === "delivery" && !address.trim()) { setMessage("Please enter your delivery address."); return; }
     for (const product of chosenProducts) {
       const tierOptions = (product.tier_options || []).filter((tier) => tier.available !== false);
