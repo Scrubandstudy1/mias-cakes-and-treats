@@ -132,11 +132,16 @@ export default function AdminPage() {
   }
 
   async function saveDay(day) {
-    const slots = String(day.time_slots || "").split(",").map((x) => x.trim()).filter(Boolean);
-    const valid = slots.every((x) => /^([01]\d|2[0-3]):[0-5]\d$/.test(x));
-    if (!valid) { setNotice("Use 24-hour times separated by commas, e.g. 09:00, 12:30, 15:00."); return; }
+    const opensAt = String(day.opens_at || "").slice(0, 5);
+    const closesAt = String(day.closes_at || "").slice(0, 5);
+    if (day.is_available && (!opensAt || !closesAt || opensAt >= closesAt)) {
+      setNotice("Please choose a valid opening and closing time for " + DAYS[day.weekday] + ".");
+      return;
+    }
     const { error } = await supabase.from("weekly_availability").upsert({
-      weekday: day.weekday, is_available: day.is_available, time_slots: slots,
+      weekday: day.weekday, is_available: day.is_available,
+      opens_at: day.is_available ? opensAt : null,
+      closes_at: day.is_available ? closesAt : null,
     }, { onConflict: "weekday" });
     setNotice(error ? "Couldn't save " + DAYS[day.weekday] + ": " + error.message : DAYS[day.weekday] + " availability saved.");
     if (!error) await loadDashboard();
@@ -210,10 +215,13 @@ export default function AdminPage() {
 
       <section className="admin-panel">
         <div className="admin-panel-heading"><div><p className="eyebrow">BOOKING CONTROL</p><h2>Weekly <em>availability</em></h2></div></div>
-        <p className="admin-help">For each day, switch availability on or off and edit the exact collection/delivery times. Use 24-hour time, separated by commas. Example: 09:00, 12:30, 15:00.</p>
+        <p className="admin-help">Switch on the days Mia is available, then set her opening and closing hours. Customers can request any time within those hours.</p>
         <div className="admin-days">{days.map((day) => <div className="admin-day" key={day.weekday}>
           <label className="admin-day-toggle"><input type="checkbox" checked={day.is_available} onChange={(e) => setDays((current) => current.map((x) => x.weekday === day.weekday ? { ...x, is_available: e.target.checked } : x))} /><strong>{DAYS[day.weekday]}</strong></label>
-          <label className="admin-time-label">Available times<input value={Array.isArray(day.time_slots) ? day.time_slots.join(", ") : ""} onChange={(e) => setDays((current) => current.map((x) => x.weekday === day.weekday ? { ...x, time_slots: e.target.value } : x))} placeholder="09:00, 12:00, 15:00" /></label>
+          <div className="admin-time-range">
+            <label className="admin-time-label">Opens at<input type="time" value={String(day.opens_at || "09:00").slice(0, 5)} onChange={(e) => setDays((current) => current.map((x) => x.weekday === day.weekday ? { ...x, opens_at: e.target.value } : x))} disabled={!day.is_available} /></label>
+            <label className="admin-time-label">Closes at<input type="time" value={String(day.closes_at || "17:00").slice(0, 5)} onChange={(e) => setDays((current) => current.map((x) => x.weekday === day.weekday ? { ...x, closes_at: e.target.value } : x))} disabled={!day.is_available} /></label>
+          </div>
           <button className="admin-save" onClick={() => saveDay(day)}>Save {DAYS[day.weekday]}</button>
         </div>)}</div>
       </section>
