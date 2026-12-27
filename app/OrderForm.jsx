@@ -239,7 +239,7 @@ export default function OrderForm() {
                 const tier = tiers.find((item) => item.label === e.target.value);
                 updateSelection(product.id, { tierLabel: tier?.label || "", unitPrice: tier?.price ?? null });
               }}><option value="">Choose a tier</option>{tiers.map((tier) => <option key={tier.label} value={tier.label}>{tier.label} — K{Number(tier.price).toFixed(2)}</option>)}</select></label></div>}
-              {selected && <label className="quantity-control">Quantity<input type="number" min="1" max="500" value={selections[product.id]?.quantity ?? 1} onChange={(e) => updateSelection(product.id, { quantity: e.target.value })} /></label>}
+              {selected && <label className="quantity-control">Quantity<input type="number" min="1" max="500" value={selections[product.id]?.quantity ?? 1} onFocus={(e) => e.target.select()} onChange={(e) => updateSelection(product.id, { quantity: e.target.value })} /></label>}
             </div>;
           })}</div>
         </div>) : <p className="form-hint">Mia's menu is being updated. You can still describe the treat you'd like below.</p>}
