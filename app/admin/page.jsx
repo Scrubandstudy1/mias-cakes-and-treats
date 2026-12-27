@@ -186,13 +186,26 @@ export default function AdminPage() {
       return;
     }
     setSavingContact(true);
-    const { error } = await supabase.from("business_settings").upsert(
+    setNotice("Saving and verifying the WhatsApp number…");
+    const { data, error } = await supabase.from("business_settings").upsert(
       { id: 1, whatsapp_number: digits, updated_at: new Date().toISOString() },
       { onConflict: "id" }
-    );
-    setNotice(error ? "Couldn't save the WhatsApp number: " + error.message : "WhatsApp contact number saved. Customers will be directed to this number after submitting an order.");
+    ).select("whatsapp_number").single();
+    if (error) {
+      setNotice("Couldn't save the WhatsApp number: " + error.message);
+    } else if (data?.whatsapp_number !== digits) {
+      setNotice("The number was submitted, but Supabase did not confirm the saved value. Please try again.");
+    } else {
+      const { data: verified, error: verifyError } = await supabase.from("business_settings")
+        .select("whatsapp_number").eq("id", 1).single();
+      if (verifyError || verified?.whatsapp_number !== digits) {
+        setNotice("The number could not be verified after saving. Please refresh the dashboard and check the saved value.");
+      } else {
+        setWhatsappNumber(verified.whatsapp_number);
+        setNotice("WhatsApp number saved and verified. Customer orders will use " + verified.whatsapp_number + ".");
+      }
+    }
     setSavingContact(false);
-    if (!error) setWhatsappNumber(digits);
   }
 
   async function toggleBookings() {
