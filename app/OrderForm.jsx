@@ -115,7 +115,7 @@ export default function OrderForm() {
     if (!bookingsOpen) { setMessage("Online bookings are temporarily closed. Please contact Mia on WhatsApp."); return; }
     if (!hasItems) { setMessage("Please select at least one menu item or describe the custom treat you would like."); return; }
     // Refresh the live booking rules immediately before accepting the order.
-    const [latestBlocked, latestAvailability, latestSettings] = await Promise.all([
+    const [latestBlocked, latestAvailability, latestSettings, latestContact] = await Promise.all([
       supabase.from("blocked_dates").select("blocked_date"),
       supabase.from("weekly_availability").select("weekday,is_available,opens_at,closes_at"),
       supabase.from("booking_settings").select("bookings_open,minimum_notice_days").eq("id", 1).maybeSingle(),
