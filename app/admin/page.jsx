@@ -175,8 +175,9 @@ export default function AdminPage() {
         setNotice("Couldn't save the weekly schedule: " + error.message);
         return;
       }
+      // Update this section locally instead of waiting for every dashboard query to reload.
+      setDays(rows);
       setNotice("Weekly schedule saved. Mia's selected working days and hours will stay in place until she changes them.");
-      await loadDashboard();
     } catch (error) {
       setNotice("Something interrupted the save: " + (error?.message || "Please try again."));
     } finally {
