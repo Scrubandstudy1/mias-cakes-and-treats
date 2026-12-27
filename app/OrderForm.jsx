@@ -121,8 +121,12 @@ export default function OrderForm() {
       supabase.from("booking_settings").select("bookings_open,minimum_notice_days").eq("id", 1).maybeSingle(),
       supabase.from("business_settings").select("whatsapp_number").eq("id", 1).maybeSingle(),
     ]);
-    if (latestBlocked.error || latestAvailability.error || latestSettings.error || latestContact.error) {
+    if (latestBlocked.error || latestAvailability.error || latestSettings.error) {
       setMessage("We couldn't verify Mia's latest availability. Please refresh the page and try again.");
+      return;
+    }
+    if (latestContact.error || !latestContact.data?.whatsapp_number) {
+      setMessage("We couldn't retrieve Mia's saved WhatsApp number. Please refresh the page or contact Mia directly before submitting.");
       return;
     }
     const freshBlocked = (latestBlocked.data || []).map((row) => row.blocked_date);
@@ -140,7 +144,7 @@ export default function OrderForm() {
       setMessage(freshBlocked.includes(selectedDate) ? "That date has been blocked by Mia. Please choose another date." : "That date or time is no longer available. Please choose another option.");
       return;
     }
-    const destinationNumber = String(latestContact.data?.whatsapp_number || businessWhatsapp).replace(/\D/g, "");
+    const destinationNumber = String(latestContact.data.whatsapp_number).replace(/\D/g, "");
     if (!/^\d{8,15}$/.test(destinationNumber)) { setMessage("Mia’s WhatsApp contact number is not available yet. Please contact the business directly before submitting."); return; }
     if (fulfilment === "delivery" && !address.trim()) { setMessage("Please enter your delivery address."); return; }
     for (const product of chosenProducts) {
