@@ -33,6 +33,7 @@ export default function AdminPage() {
   const [newProduct, setNewProduct] = useState({ name: "", category: "Cakes", description: "", price: "", tiers: "" });
   const [blockDate, setBlockDate] = useState("");
   const [busy, setBusy] = useState(false);
+  const [savingSchedule, setSavingSchedule] = useState(false);
 
   useEffect(() => {
     if (!supabase) { setNotice("The admin service is not configured."); setChecking(false); return; }
@@ -131,19 +132,31 @@ export default function AdminPage() {
     if (!error) await loadDashboard();
   }
 
-  async function saveDay(day) {
-    const opensAt = String(day.opens_at || "").slice(0, 5);
-    const closesAt = String(day.closes_at || "").slice(0, 5);
-    if (day.is_available && (!opensAt || !closesAt || opensAt >= closesAt)) {
-      setNotice("Please choose a valid opening and closing time for " + DAYS[day.weekday] + ".");
+  async function saveWeeklySchedule() {
+    const schedule = [...days].sort((a, b) => a.weekday - b.weekday);
+    if (schedule.length !== 7) {
+      setNotice("The weekly schedule is incomplete. Please refresh the dashboard and try again.");
       return;
     }
-    const { error } = await supabase.from("weekly_availability").upsert({
-      weekday: day.weekday, is_available: day.is_available,
-      opens_at: day.is_available ? opensAt : null,
-      closes_at: day.is_available ? closesAt : null,
-    }, { onConflict: "weekday" });
-    setNotice(error ? "Couldn't save " + DAYS[day.weekday] + ": " + error.message : DAYS[day.weekday] + " availability saved.");
+    const rows = [];
+    for (const day of schedule) {
+      const opensAt = String(day.opens_at || "").slice(0, 5);
+      const closesAt = String(day.closes_at || "").slice(0, 5);
+      if (day.is_available && (!opensAt || !closesAt || opensAt >= closesAt)) {
+        setNotice("Please choose valid opening and closing hours for " + DAYS[day.weekday] + ".");
+        return;
+      }
+      rows.push({
+        weekday: day.weekday,
+        is_available: Boolean(day.is_available),
+        opens_at: day.is_available ? opensAt : null,
+        closes_at: day.is_available ? closesAt : null,
+      });
+    }
+    setSavingSchedule(true);
+    const { error } = await supabase.from("weekly_availability").upsert(rows, { onConflict: "weekday" });
+    setNotice(error ? "Couldn't save the weekly schedule: " + error.message : "Weekly schedule saved. Mia's selected working days and hours will stay in place until she changes them.");
+    setSavingSchedule(false);
     if (!error) await loadDashboard();
   }
 
@@ -219,11 +232,13 @@ export default function AdminPage() {
         <div className="admin-days">{days.map((day) => <div className="admin-day" key={day.weekday}>
           <label className="admin-day-toggle"><input type="checkbox" checked={day.is_available} onChange={(e) => setDays((current) => current.map((x) => x.weekday === day.weekday ? { ...x, is_available: e.target.checked } : x))} /><strong>{DAYS[day.weekday]}</strong></label>
           <div className="admin-time-range">
-            <label className="admin-time-label">Opens at<input type="time" value={String(day.opens_at || "09:00").slice(0, 5)} onChange={(e) => setDays((current) => current.map((x) => x.weekday === day.weekday ? { ...x, opens_at: e.target.value } : x))} disabled={!day.is_available} /></label>
-            <label className="admin-time-label">Closes at<input type="time" value={String(day.closes_at || "17:00").slice(0, 5)} onChange={(e) => setDays((current) => current.map((x) => x.weekday === day.weekday ? { ...x, closes_at: e.target.value } : x))} disabled={!day.is_available} /></label>
+            <label className="admin-time-label">Opens at<input type="time" value={String(day.opens_at || "").slice(0, 5)} onChange={(e) => setDays((current) => current.map((x) => x.weekday === day.weekday ? { ...x, opens_at: e.target.value } : x))} disabled={!day.is_available} /></label>
+            <label className="admin-time-label">Closes at<input type="time" value={String(day.closes_at || "").slice(0, 5)} onChange={(e) => setDays((current) => current.map((x) => x.weekday === day.weekday ? { ...x, closes_at: e.target.value } : x))} disabled={!day.is_available} /></label>
           </div>
-          <button className="admin-save" onClick={() => saveDay(day)}>Save {DAYS[day.weekday]}</button>
         </div>)}</div>
+        <button className="button button-dark" onClick={saveWeeklySchedule} disabled={savingSchedule || busy}>
+          {savingSchedule ? "Saving weekly schedule…" : "Save weekly schedule"}
+        </button>
       </section>
 
       <section className="admin-panel">
