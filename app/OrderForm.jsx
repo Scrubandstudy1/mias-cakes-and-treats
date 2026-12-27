@@ -140,8 +140,8 @@ export default function OrderForm() {
       setMessage(freshBlocked.includes(selectedDate) ? "That date has been blocked by Mia. Please choose another date." : "That date or time is no longer available. Please choose another option.");
       return;
     }
-    const destinationNumber = String(latestContact.data?.whatsapp_number || businessWhatsapp).replace(/\\D/g, "");
-    if (!/^\\d{8,15}$/.test(destinationNumber)) { setMessage("Mia’s WhatsApp contact number is not available yet. Please contact the business directly before submitting."); return; }
+    const destinationNumber = String(latestContact.data?.whatsapp_number || businessWhatsapp).replace(/\D/g, "");
+    if (!/^\d{8,15}$/.test(destinationNumber)) { setMessage("Mia’s WhatsApp contact number is not available yet. Please contact the business directly before submitting."); return; }
     if (fulfilment === "delivery" && !address.trim()) { setMessage("Please enter your delivery address."); return; }
     for (const product of chosenProducts) {
       const tierOptions = (product.tier_options || []).filter((tier) => tier.available !== false);
@@ -200,7 +200,7 @@ export default function OrderForm() {
       "",
       "Please let me know the next steps and confirm availability. Thank you!"
     ];
-    const whatsappUrl = "https://wa.me/260971607591?text=" + encodeURIComponent(whatsappLines.join("\\n"));
+    const whatsappUrl = "https://wa.me/" + destinationNumber + "?text=" + encodeURIComponent(whatsappLines.join("\n"));
     setMessage("Your order request has been saved. Opening WhatsApp so you can send the details to Mia…");
     setName(""); setPhone(""); setAddress(""); setSelectedDate(""); setSelectedTime("");
     setSelections({}); setCustomItem(""); setCustomQuantity("1"); setNotes(""); setAllergies(""); setFulfilment("collection");
