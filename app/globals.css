@@ -183,3 +183,25 @@ h2 { font-family: 'Playfair Display', serif; font-size: clamp(38px, 5vw, 58px); 
   .admin-tier-entry { grid-column: auto; }
   .admin-product-main { align-items: flex-start; flex-direction: column; }
 }
+
+
+/* Flexible opening-hour booking calendar */
+.admin-time-range { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.admin-time-range input { margin-top: 0; }
+.booking-calendar { margin: 18px 0; padding: 16px; border: 1px solid #f0bfd1; border-radius: 14px; background: #fffafd; }
+.calendar-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 14px; color: var(--ink); }
+.calendar-heading strong { font: 600 17px 'Playfair Display', serif; text-align: center; }
+.calendar-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; }
+.calendar-weekday { padding: 5px 0; color: #a94370; font-size: 10px; font-weight: 700; text-align: center; }
+.calendar-day { min-width: 0; aspect-ratio: 1; border: 1px solid #edbfd0; border-radius: 9px; background: white; color: var(--ink); font: 600 12px 'DM Sans', sans-serif; cursor: pointer; }
+.calendar-day:hover:not(:disabled), .calendar-day.selected { border-color: #bd4f80; background: #ffdce9; color: #71304b; }
+.calendar-day:disabled { border-color: #f2e8ec; background: #f7f3f5; color: #c7b9bf; cursor: not-allowed; text-decoration: line-through; }
+.calendar-day.blocked:disabled { background: #f3e8ec; color: #b9a5ad; }
+.calendar-day.outside { visibility: hidden; }
+.calendar-heading button:disabled { opacity: .4; cursor: not-allowed; }
+@media (max-width: 520px) {
+  .admin-time-range { grid-template-columns: 1fr 1fr; }
+  .booking-calendar { padding: 10px; }
+  .calendar-grid { gap: 4px; }
+  .calendar-day { border-radius: 7px; }
+}
