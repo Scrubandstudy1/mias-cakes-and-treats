@@ -34,6 +34,10 @@ export default function OrderForm() {
   const [allergies, setAllergies] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [message, setMessage] = useState("");
+  const [calendarMonth, setCalendarMonth] = useState(() => {
+    const d = new Date(addDays(lusakaToday(), 7) + "T12:00:00");
+    return new Date(d.getFullYear(), d.getMonth(), 1);
+  });
 
   async function loadOptions() {
     if (!supabase) {
@@ -43,7 +47,7 @@ export default function OrderForm() {
     }
     const [p, a, b, s] = await Promise.all([
       supabase.from("products").select("id,name,category,description,price,tier_options").eq("is_available", true).order("display_order"),
-      supabase.from("weekly_availability").select("weekday,is_available,time_slots"),
+      supabase.from("weekly_availability").select("weekday,is_available,opens_at,closes_at"),
       supabase.from("blocked_dates").select("blocked_date"),
       supabase.from("booking_settings").select("bookings_open,minimum_notice_days").eq("id", 1).maybeSingle(),
     ]);
@@ -57,17 +61,40 @@ export default function OrderForm() {
     setLoadingOptions(false);
   }
 
-  useEffect(() => { loadOptions(); }, []);
+  useEffect(() => {
+    loadOptions();
+    const refresh = () => { if (document.visibilityState === "visible") loadOptions(); };
+    window.addEventListener("focus", refresh);
+    document.addEventListener("visibilitychange", refresh);
+    return () => {
+      window.removeEventListener("focus", refresh);
+      document.removeEventListener("visibilitychange", refresh);
+    };
+  }, []);
 
   const minDate = useMemo(() => addDays(lusakaToday(), minimumNotice), [minimumNotice]);
-  const availableTimes = useMemo(() => {
-    if (!selectedDate || blockedDates.includes(selectedDate)) return [];
+  const selectedDay = useMemo(() => {
+    if (!selectedDate || blockedDates.includes(selectedDate)) return null;
     const weekday = new Date(selectedDate + "T12:00:00").getDay();
-    const day = availability.find((item) => Number(item.weekday) === weekday);
-    return day?.is_available && Array.isArray(day.time_slots) ? day.time_slots : [];
+    return availability.find((item) => Number(item.weekday) === weekday && item.is_available) || null;
   }, [selectedDate, availability, blockedDates]);
+  const timeIsValid = Boolean(selectedDay?.opens_at && selectedDay?.closes_at
+    && selectedTime >= String(selectedDay.opens_at).slice(0, 5)
+    && selectedTime < String(selectedDay.closes_at).slice(0, 5));
 
-  useEffect(() => { if (!availableTimes.includes(selectedTime)) setSelectedTime(""); }, [availableTimes, selectedTime]);
+  const monthLabel = calendarMonth.toLocaleDateString("en-ZM", { month: "long", year: "numeric" });
+  const calendarCells = Array.from({ length: 42 }, (_, index) =>
+    new Date(calendarMonth.getFullYear(), calendarMonth.getMonth(), 1 - calendarMonth.getDay() + index)
+  );
+  const dateKey = (date) => [date.getFullYear(), String(date.getMonth() + 1).padStart(2, "0"), String(date.getDate()).padStart(2, "0")].join("-");
+  const weekdayNames = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+  const canChooseDate = (date) => {
+    const key = dateKey(date);
+    const day = availability.find((item) => Number(item.weekday) === date.getDay());
+    return key >= minDate && !blockedDates.includes(key) && Boolean(day?.is_available && day.opens_at && day.closes_at);
+  };
+
+  useEffect(() => { if (!timeIsValid) setSelectedTime(""); }, [selectedDay, selectedTime, timeIsValid]);
 
   const chosenProducts = products.filter((product) => Number(selections[product.id]?.quantity || 0) > 0);
   const hasCustomItem = customItem.trim().length > 0 && Number(customQuantity) >= 1 && Number(customQuantity) <= 500;
@@ -84,8 +111,29 @@ export default function OrderForm() {
     if (!supabase) { setMessage("The ordering service is unavailable. Please contact Mia on WhatsApp."); return; }
     if (!bookingsOpen) { setMessage("Online bookings are temporarily closed. Please contact Mia on WhatsApp."); return; }
     if (!hasItems) { setMessage("Please select at least one menu item or describe the custom treat you would like."); return; }
-    if (selectedDate < minDate || blockedDates.includes(selectedDate) || !selectedTime || !availableTimes.includes(selectedTime)) {
-      setMessage(blockedDates.includes(selectedDate) ? "That date is unavailable. Please choose another date." : "Please choose an available date and time at least one week in advance.");
+    // Refresh the live booking rules immediately before accepting the order.
+    const [latestBlocked, latestAvailability, latestSettings] = await Promise.all([
+      supabase.from("blocked_dates").select("blocked_date"),
+      supabase.from("weekly_availability").select("weekday,is_available,opens_at,closes_at"),
+      supabase.from("booking_settings").select("bookings_open,minimum_notice_days").eq("id", 1).maybeSingle(),
+    ]);
+    if (latestBlocked.error || latestAvailability.error || latestSettings.error) {
+      setMessage("We couldn't verify Mia's latest availability. Please refresh the page and try again.");
+      return;
+    }
+    const freshBlocked = (latestBlocked.data || []).map((row) => row.blocked_date);
+    const freshDays = latestAvailability.data || [];
+    const freshMinDate = addDays(lusakaToday(), latestSettings.data?.minimum_notice_days ?? 7);
+    const freshWeekday = new Date(selectedDate + "T12:00:00").getDay();
+    const freshDay = freshDays.find((item) => Number(item.weekday) === freshWeekday && item.is_available);
+    const freshOpen = String(freshDay?.opens_at || "").slice(0, 5);
+    const freshClose = String(freshDay?.closes_at || "").slice(0, 5);
+    if (!latestSettings.data?.bookings_open || selectedDate < freshMinDate || freshBlocked.includes(selectedDate)
+      || !freshDay || !selectedTime || selectedTime < freshOpen || selectedTime >= freshClose) {
+      setBlockedDates(freshBlocked);
+      setAvailability(freshDays);
+      setBookingsOpen(latestSettings.data?.bookings_open ?? false);
+      setMessage(freshBlocked.includes(selectedDate) ? "That date has been blocked by Mia. Please choose another date." : "That date or time is no longer available. Please choose another option.");
       return;
     }
     if (fulfilment === "delivery" && !address.trim()) { setMessage("Please enter your delivery address."); return; }
@@ -173,17 +221,34 @@ export default function OrderForm() {
       <fieldset className="form-fieldset"><legend>Collection or delivery</legend>
         <div className="choice-row"><label><input type="radio" name="fulfilment" value="collection" checked={fulfilment === "collection"} onChange={() => setFulfilment("collection")} /> Collection</label><label><input type="radio" name="fulfilment" value="delivery" checked={fulfilment === "delivery"} onChange={() => setFulfilment("delivery")} /> Delivery</label></div>
         {fulfilment === "delivery" && <label className="full-field">Delivery address<textarea required rows="2" value={address} onChange={(e) => setAddress(e.target.value)} placeholder="Enter your delivery address" /></label>}
-        <div className="form-grid">
-          <label>Preferred date<input type="date" required min={minDate} value={selectedDate} onChange={(e) => {
-            const next = e.target.value;
-            setSelectedTime("");
-            if (blockedDates.includes(next)) { setSelectedDate(""); setMessage("Mia is unavailable on that date. Please choose another date."); }
-            else setSelectedDate(next);
-          }} /></label>
-          <label>Preferred time<select required value={selectedTime} onChange={(e) => setSelectedTime(e.target.value)} disabled={!selectedDate || availableTimes.length === 0}><option value="">Choose an available time</option>{availableTimes.map((time) => <option key={time} value={time}>{time}</option>)}</select></label>
+        <div className="booking-calendar">
+          <div className="calendar-heading">
+            <button type="button" className="admin-save" onClick={() => setCalendarMonth((current) => new Date(current.getFullYear(), current.getMonth() - 1, 1))} disabled={calendarMonth <= new Date(minDate.slice(0, 7) + "-01T12:00:00")}>Previous</button>
+            <strong>{monthLabel}</strong>
+            <button type="button" className="admin-save" onClick={() => setCalendarMonth((current) => new Date(current.getFullYear(), current.getMonth() + 1, 1))}>Next</button>
+          </div>
+          <div className="calendar-grid">
+            {weekdayNames.map((day) => <span className="calendar-weekday" key={day}>{day}</span>)}
+            {calendarCells.map((date) => {
+              const key = dateKey(date);
+              const inMonth = date.getMonth() === calendarMonth.getMonth();
+              const blocked = blockedDates.includes(key);
+              const selectable = inMonth && canChooseDate(date);
+              return <button type="button" key={key} className={"calendar-day" + (selectedDate === key ? " selected" : "") + (blocked ? " blocked" : "") + (!inMonth ? " outside" : "")}
+                disabled={!selectable} title={blocked ? "Unavailable — blocked by Mia" : selectable ? "Available" : "Unavailable"}
+                onClick={() => { setSelectedDate(key); setSelectedTime(""); setMessage(""); }}>
+                {date.getDate()}
+              </button>;
+            })}
+          </div>
+          <p className="form-hint">Choose an available date. Grey dates are unavailable or blocked by Mia. Orders must be placed at least one week ahead.</p>
         </div>
-        {selectedDate && blockedDates.includes(selectedDate) && <p className="form-hint">This date is blocked by Mia. Please choose another date.</p>}
-        {selectedDate && availableTimes.length === 0 && <p className="form-hint">No collection or delivery times are available on this date. Please choose another date.</p>}
+        {selectedDate && selectedDay && <label className="full-field">Preferred time
+          <input type="time" required min={String(selectedDay.opens_at).slice(0, 5)} max={String(selectedDay.closes_at).slice(0, 5)}
+            value={selectedTime} onChange={(e) => setSelectedTime(e.target.value)} />
+          <small>Available from {String(selectedDay.opens_at).slice(0, 5)} until {String(selectedDay.closes_at).slice(0, 5)}. The closing time itself is not available.</small>
+        </label>}
+        {selectedDate && !selectedDay && <p className="form-hint">No collection or delivery hours are available on this date. Please choose another date.</p>}
         <p className="form-hint">Orders must be placed at least one week in advance. Your selected date and time are subject to confirmation by Mia.</p>
       </fieldset>
       <label className="full-field">Anything else you'd like Mia to know?<textarea rows="3" value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Flavour, colours, message, occasion, design details…" /></label>
