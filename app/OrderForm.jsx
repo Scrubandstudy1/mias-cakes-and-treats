@@ -178,10 +178,28 @@ export default function OrderForm() {
       setMessage("Your order was received, but we couldn't save the item list. Please contact Mia on WhatsApp and mention your name.");
       setSubmitting(false); return;
     }
-    setMessage("Thank you! Your order request has been submitted. Mia will contact you to confirm it.");
+    const whatsappLines = [
+      "Hello Mia! I have just submitted an order request through your website.",
+      "",
+      "Name: " + name.trim(),
+      "Phone: " + phone.trim(),
+      "Order:",
+      ...items.map((item) => "- " + item.quantity + " x " + item.item_name),
+      "Preferred date: " + selectedDate,
+      "Preferred time: " + selectedTime,
+      "Collection or delivery: " + (fulfilment === "delivery" ? "Delivery" : "Collection"),
+      ...(fulfilment === "delivery" ? ["Delivery address: " + address.trim()] : []),
+      ...(notes.trim() ? ["Additional details: " + notes.trim()] : []),
+      ...(allergies.trim() ? ["Allergies / dietary requirements: " + allergies.trim()] : []),
+      "",
+      "Please let me know the next steps and confirm availability. Thank you!"
+    ];
+    const whatsappUrl = "https://wa.me/260971607591?text=" + encodeURIComponent(whatsappLines.join("\\n"));
+    setMessage("Your order request has been saved. Opening WhatsApp so you can send the details to Mia…");
     setName(""); setPhone(""); setAddress(""); setSelectedDate(""); setSelectedTime("");
     setSelections({}); setCustomItem(""); setCustomQuantity("1"); setNotes(""); setAllergies(""); setFulfilment("collection");
     setSubmitting(false);
+    window.location.href = whatsappUrl;
   }
 
   if (loadingOptions) return <p className="order-loading">Loading the menu and available collection times…</p>;
