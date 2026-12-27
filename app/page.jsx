@@ -1,4 +1,5 @@
 import OrderForm from "./OrderForm";
+import CelebrationMode from "./CelebrationMode";
 
 const navItems = [
   ["Home", "#home"],
@@ -11,6 +12,7 @@ const navItems = [
 export default function Home() {
   return (
     <main>
+      <CelebrationMode />
       <header className="site-header">
         <a className="brand" href="#home">MIA'S <span>CAKES & TREATS</span></a>
         <nav className="desktop-nav" aria-label="Main navigation">
