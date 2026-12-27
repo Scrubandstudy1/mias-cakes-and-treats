@@ -264,6 +264,96 @@ export default function AdminPage() {
 
   const categories = [...new Set(products.map((p) => p.category || "Other Treats"))];
 
+  const menuBlock = (
+    <>
+            <section className="admin-panel">
+        <div className="admin-panel-heading"><div><p className="eyebrow">YOUR FULL MENU</p><h2>Manage cakes & <em>treats</em></h2></div></div>
+        <p className="admin-help">Add any kind of treat Mia makes. Categories are flexible—examples include Cakes, Cupcakes, Cookies, Brownies, Doughnuts, Desserts and Other Treats.</p>
+        <form className="admin-product-add admin-product-add-expanded" onSubmit={addProduct}>
+          <label>Item name<input required value={newProduct.name} onChange={(e) => setNewProduct({ ...newProduct, name: e.target.value })} placeholder="e.g. Vanilla birthday cake" /></label>
+          <label>Category<input required list="mia-categories" value={newProduct.category} onChange={(e) => setNewProduct({ ...newProduct, category: e.target.value })} placeholder="e.g. Cakes, Cookies" /><datalist id="mia-categories">{categories.map((category) => <option key={category} value={category} />)}</datalist></label>
+          <label>Description<input value={newProduct.description} onChange={(e) => setNewProduct({ ...newProduct, description: e.target.value })} placeholder="Flavour, size or details" /></label>
+          <label>Base price (K)<input type="number" min="0" step="0.01" value={newProduct.price} onChange={(e) => setNewProduct({ ...newProduct, price: e.target.value })} placeholder="For non-tier items" /></label>
+          <label className="admin-tier-entry">Cake tier prices (optional)<input value={newProduct.tiers} onChange={(e) => setNewProduct({ ...newProduct, tiers: e.target.value })} placeholder="1:350, 2:600, 3:850" /><small>Enter tier:price pairs in Zambian Kwacha. Mia can enable or disable each tier later.</small></label>
+          <button className="button button-dark">Add menu item</button>
+        </form>
+        <div className="admin-list">
+          {products.length === 0 && <p>No menu items yet. Add Mia's first item above.</p>}
+          {products.map((product) => <div className="admin-product admin-product-column" key={product.id}>
+            <div className="admin-product-main"><div><strong>{product.name}</strong><small>{product.category || "Other Treats"} · {product.description || "No description"} · {product.price === null ? "Price on request" : "K" + Number(product.price).toFixed(2)}</small></div>
+              <div className="admin-actions"><button onClick={() => updateProduct(product.id, { is_available: !product.is_available })}>{product.is_available ? "Hide item" : "Show item"}</button><button className="danger" onClick={() => removeProduct(product.id)}>Remove</button></div></div>
+            {(product.tier_options || []).length > 0 || (product.category || "").toLowerCase() === "cakes" ? <div className="admin-tier-list"><div className="admin-tier-heading"><strong>Cake tier options</strong><button className="admin-save" onClick={() => editTiers(product)}>Edit tiers & prices</button></div>
+              {(product.tier_options || []).map((tier, index) => <label className="admin-tier-toggle" key={tier.label + index}><input type="checkbox" checked={tier.available !== false} onChange={(e) => toggleTier(product, index, e.target.checked)} /><span>{tier.label}</span><b>K{Number(tier.price).toFixed(2)}</b></label>)}
+              {(product.tier_options || []).length === 0 && <small>No tier options set yet. Add them with “Edit tiers & prices”.</small>}
+            </div> : null}
+          </div>)}
+        </div>
+      </section>
+
+      <section className="admin-panel">
+        <div className="admin-panel-heading"><div><p className="eyebrow">
+    </>
+  );
+  const weeklyBlock = (
+    <>
+            <section className="admin-panel">
+        <div className="admin-panel-heading"><div><p className="eyebrow">BOOKING CONTROL</p><h2>Weekly <em>availability</em></h2></div></div>
+        <p className="admin-help">Switch on the days Mia is available, then set her opening and closing hours. Customers can request any time within those hours.</p>
+        <div className="admin-days">{days.map((day) => <div className="admin-day" key={day.weekday}>
+          <label className="admin-day-toggle"><input type="checkbox" checked={day.is_available} onChange={(e) => setDays((current) => current.map((x) => x.weekday === day.weekday ? { ...x, is_available: e.target.checked } : x))} /><strong>{DAYS[day.weekday]}</strong></label>
+          <div className="admin-time-range">
+            <label className="admin-time-label">Opens at<input type="time" value={String(day.opens_at || "").slice(0, 5)} onChange={(e) => setDays((current) => current.map((x) => x.weekday === day.weekday ? { ...x, opens_at: e.target.value } : x))} disabled={!day.is_available} /></label>
+            <label className="admin-time-label">Closes at<input type="time" value={String(day.closes_at || "").slice(0, 5)} onChange={(e) => setDays((current) => current.map((x) => x.weekday === day.weekday ? { ...x, closes_at: e.target.value } : x))} disabled={!day.is_available} /></label>
+          </div>
+        </div>)}</div>
+        <button className="button button-dark" onClick={saveWeeklySchedule} disabled={savingSchedule}>
+          {savingSchedule ? "Saving weekly schedule…" : "Save weekly schedule"}
+        </button>
+      </section>
+
+      <section className="admin-panel">
+        <div className="admin-panel-heading"><div><p className="eyebrow">
+    </>
+  );
+  const contactBlock = (
+    <>
+            <section className="admin-panel">
+        <div className="admin-panel-heading"><div><p className="eyebrow">BUSINESS CONTACT</p><h2>WhatsApp <em>number</em></h2></div></div>
+        <p className="admin-help">This is the WhatsApp number customers are directed to after submitting an order. Mia can update it here whenever her business number changes. Include the country code, for example +260971607591.</p>
+        <form className="admin-block-form" onSubmit={saveBusinessContact}>
+          <label>Business WhatsApp number<input type="tel" required maxLength="20" value={whatsappNumber} onChange={(e) => setWhatsappNumber(e.target.value)} placeholder="+260…" /></label>
+          <button className="button button-dark" disabled={savingContact}>{savingContact ? "Saving number…" : "Save WhatsApp number"}</button>
+        </form>
+      </section>
+
+      <section className="admin-panel">
+        <div className="admin-panel-heading"><div><p className="eyebrow">
+    </>
+  );
+  const celebrationBlock = (
+    <>
+            <section className="admin-panel">
+        <div className="admin-panel-heading"><div><p className="eyebrow">SEASONAL WEBSITE PERSONALITY</p><h2>Celebration <em>Mode</em></h2></div></div>
+        <p className="admin-help">The website automatically celebrates New Year's Day (1 January), International Women's Day (8 March), Zambia Independence Day (24 October) and Christmas (25 December). No settings or yearly updates are needed for these dates.</p>
+        <div className="celebration-admin-fixed">
+          <span>🎆 New Year's Day · 1 January</span>
+          <span>🌷 International Women's Day · 8 March</span>
+          <span>🇿🇲 Zambia Independence Day · 24 October</span>
+          <span>🎄 Christmas · 25 December</span>
+        </div>
+        <p className="admin-help">For celebrations with dates that move each year, Mia can switch each theme on when the occasion begins and switch it off when it ends.</p>
+        <div className="celebration-admin-options">
+          <label className="celebration-admin-toggle"><span><strong>🌙 Ramadan</strong><small>Keep the Ramadan look active for the month.</small></span><input type="checkbox" checked={celebrationSettings.ramadan_theme_enabled} onChange={(e) => toggleCelebration("ramadan_theme_enabled", e.target.checked)} /></label>
+          <label className="celebration-admin-toggle"><span><strong>✨ Eid al-Fitr</strong><small>Turn on the Eid al-Fitr look when ready.</small></span><input type="checkbox" checked={celebrationSettings.eid_fitr_theme_enabled} onChange={(e) => toggleCelebration("eid_fitr_theme_enabled", e.target.checked)} /></label>
+          <label className="celebration-admin-toggle"><span><strong>🌙 Eid al-Adha</strong><small>Independent control for Eid al-Adha.</small></span><input type="checkbox" checked={celebrationSettings.eid_adha_theme_enabled} onChange={(e) => toggleCelebration("eid_adha_theme_enabled", e.target.checked)} /></label>
+        </div>
+      </section>
+
+      <section className="admin-panel admin-booking-status"><div><p className="eyebrow">
+    </>
+  );
+
+
   return (
     <main className="admin-shell">
       <header className="admin-top"><div><p className="eyebrow">MIA'S CAKES & TREATS</p><h1>Owner's <em>dashboard</em></h1></div><button className="admin-signout" onClick={() => supabase.auth.signOut()}>Sign out</button></header>
