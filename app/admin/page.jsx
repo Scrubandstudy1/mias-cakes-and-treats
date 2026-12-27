@@ -304,7 +304,7 @@ export default function AdminPage() {
             <label className="admin-time-label">Closes at<input type="time" value={String(day.closes_at || "").slice(0, 5)} onChange={(e) => setDays((current) => current.map((x) => x.weekday === day.weekday ? { ...x, closes_at: e.target.value } : x))} disabled={!day.is_available} /></label>
           </div>
         </div>)}</div>
-        <button className="button button-dark" onClick={saveWeeklySchedule} disabled={savingSchedule}>
+        <button type="button" className="button button-dark" onClick={(event) => { event.preventDefault(); event.stopPropagation(); void saveWeeklySchedule(); }} disabled={savingSchedule}>
           {savingSchedule ? "Saving weekly schedule…" : "Save weekly schedule"}
         </button>
       </section>
