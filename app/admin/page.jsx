@@ -30,6 +30,8 @@ export default function AdminPage() {
   const [days, setDays] = useState([]);
   const [blocked, setBlocked] = useState([]);
   const [bookingsOpen, setBookingsOpen] = useState(true);
+  const [whatsappNumber, setWhatsappNumber] = useState("");
+  const [savingContact, setSavingContact] = useState(false);
   const [newProduct, setNewProduct] = useState({ name: "", category: "Cakes", description: "", price: "", tiers: "" });
   const [blockDate, setBlockDate] = useState("");
   const [busy, setBusy] = useState(false);
@@ -63,18 +65,20 @@ export default function AdminPage() {
 
   async function loadDashboard() {
     setBusy(true); setNotice("");
-    const [p, d, b, s] = await Promise.all([
+    const [p, d, b, s, contact] = await Promise.all([
       supabase.from("products").select("*").order("display_order").order("created_at"),
       supabase.from("weekly_availability").select("*").order("weekday"),
       supabase.from("blocked_dates").select("*").order("blocked_date"),
       supabase.from("booking_settings").select("bookings_open").eq("id", 1).single(),
+      supabase.from("business_settings").select("whatsapp_number").eq("id", 1).single(),
     ]);
-    const error = p.error || d.error || b.error || s.error;
+    const error = p.error || d.error || b.error || s.error || contact.error;
     if (error) setNotice("Dashboard load issue: " + error.message);
     setProducts(p.data || []);
     setDays(d.data || []);
     setBlocked(b.data || []);
     setBookingsOpen(s.data?.bookings_open ?? true);
+    setWhatsappNumber(contact.data?.whatsapp_number || "");
     setBusy(false);
   }
 
@@ -174,6 +178,23 @@ export default function AdminPage() {
     }
   }
 
+  async function saveBusinessContact(event) {
+    event.preventDefault();
+    const digits = whatsappNumber.replace(/\\D/g, "");
+    if (!/^\\d{8,15}$/.test(digits)) {
+      setNotice("Enter a valid WhatsApp number with country code, using digits only or a leading +. Example: +260971607591.");
+      return;
+    }
+    setSavingContact(true);
+    const { error } = await supabase.from("business_settings").upsert(
+      { id: 1, whatsapp_number: digits, updated_at: new Date().toISOString() },
+      { onConflict: "id" }
+    );
+    setNotice(error ? "Couldn't save the WhatsApp number: " + error.message : "WhatsApp contact number saved. Customers will be directed to this number after submitting an order.");
+    setSavingContact(false);
+    if (!error) setWhatsappNumber(digits);
+  }
+
   async function toggleBookings() {
     const next = !bookingsOpen;
     const { error } = await supabase.from("booking_settings").update({ bookings_open: next }).eq("id", 1);
@@ -260,6 +281,15 @@ export default function AdminPage() {
         <p className="admin-help">Blocked dates are rejected by the booking system, even if a customer has an old page open.</p>
         <form className="admin-block-form" onSubmit={addBlockedDate}><label>Unavailable date<input type="date" required value={blockDate} onChange={(e) => setBlockDate(e.target.value)} /></label><button className="button button-dark">Block date</button></form>
         {blocked.length === 0 ? <p className="admin-help">No dates are currently blocked.</p> : blocked.map((row) => <div className="admin-product" key={row.blocked_date}><strong>{row.blocked_date}</strong><button className="admin-save" onClick={() => unblockDate(row.blocked_date)}>Reopen date</button></div>)}
+      </section>
+
+      <section className="admin-panel">
+        <div className="admin-panel-heading"><div><p className="eyebrow">BUSINESS CONTACT</p><h2>WhatsApp <em>number</em></h2></div></div>
+        <p className="admin-help">This is the WhatsApp number customers are directed to after submitting an order. Mia can update it here whenever her business number changes. Include the country code, for example +260971607591.</p>
+        <form className="admin-block-form" onSubmit={saveBusinessContact}>
+          <label>Business WhatsApp number<input type="tel" required maxLength="20" value={whatsappNumber} onChange={(e) => setWhatsappNumber(e.target.value)} placeholder="+260…" /></label>
+          <button className="button button-dark" disabled={savingContact}>{savingContact ? "Saving number…" : "Save WhatsApp number"}</button>
+        </form>
       </section>
 
       <section className="admin-panel admin-booking-status"><div><p className="eyebrow">TEMPORARY CLOSURE</p><h2>Online bookings are <em>{bookingsOpen ? "open" : "paused"}</em></h2><p className="admin-help">Pause all new online orders whenever needed.</p></div>
