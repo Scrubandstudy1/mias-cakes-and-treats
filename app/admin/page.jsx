@@ -32,6 +32,7 @@ export default function AdminPage() {
   const [bookingsOpen, setBookingsOpen] = useState(true);
   const [whatsappNumber, setWhatsappNumber] = useState("");
   const [savingContact, setSavingContact] = useState(false);
+  const [celebrationSettings, setCelebrationSettings] = useState({ ramadan_theme_enabled: false, eid_fitr_theme_enabled: false, eid_adha_theme_enabled: false });
   const [newProduct, setNewProduct] = useState({ name: "", category: "Cakes", description: "", price: "", tiers: "" });
   const [blockDate, setBlockDate] = useState("");
   const [busy, setBusy] = useState(false);
@@ -70,7 +71,7 @@ export default function AdminPage() {
       supabase.from("weekly_availability").select("*").order("weekday"),
       supabase.from("blocked_dates").select("*").order("blocked_date"),
       supabase.from("booking_settings").select("bookings_open").eq("id", 1).single(),
-      supabase.from("business_settings").select("whatsapp_number").eq("id", 1).single(),
+      supabase.from("business_settings").select("whatsapp_number,ramadan_theme_enabled,eid_fitr_theme_enabled,eid_adha_theme_enabled").eq("id", 1).single(),
     ]);
     const error = p.error || d.error || b.error || s.error || contact.error;
     if (error) setNotice("Dashboard load issue: " + error.message);
@@ -79,6 +80,11 @@ export default function AdminPage() {
     setBlocked(b.data || []);
     setBookingsOpen(s.data?.bookings_open ?? true);
     setWhatsappNumber(contact.data?.whatsapp_number || "");
+    setCelebrationSettings({
+      ramadan_theme_enabled: contact.data?.ramadan_theme_enabled ?? false,
+      eid_fitr_theme_enabled: contact.data?.eid_fitr_theme_enabled ?? false,
+      eid_adha_theme_enabled: contact.data?.eid_adha_theme_enabled ?? false,
+    });
     setBusy(false);
   }
 
@@ -208,6 +214,20 @@ export default function AdminPage() {
     setSavingContact(false);
   }
 
+  async function toggleCelebration(field, enabled) {
+    const allowed = ["ramadan_theme_enabled", "eid_fitr_theme_enabled", "eid_adha_theme_enabled"];
+    if (!allowed.includes(field)) return;
+    setCelebrationSettings((current) => ({ ...current, [field]: enabled }));
+    const { error } = await supabase.from("business_settings").update({ [field]: enabled }).eq("id", 1);
+    if (error) {
+      setCelebrationSettings((current) => ({ ...current, [field]: !enabled }));
+      setNotice("Couldn't update that celebration: " + error.message);
+    } else {
+      const labels = { ramadan_theme_enabled: "Ramadan", eid_fitr_theme_enabled: "Eid al-Fitr", eid_adha_theme_enabled: "Eid al-Adha" };
+      setNotice(labels[field] + " website theme " + (enabled ? "turned on." : "turned off."));
+    }
+  }
+
   async function toggleBookings() {
     const next = !bookingsOpen;
     const { error } = await supabase.from("booking_settings").update({ bookings_open: next }).eq("id", 1);
@@ -303,6 +323,23 @@ export default function AdminPage() {
           <label>Business WhatsApp number<input type="tel" required maxLength="20" value={whatsappNumber} onChange={(e) => setWhatsappNumber(e.target.value)} placeholder="+260…" /></label>
           <button className="button button-dark" disabled={savingContact}>{savingContact ? "Saving number…" : "Save WhatsApp number"}</button>
         </form>
+      </section>
+
+      <section className="admin-panel">
+        <div className="admin-panel-heading"><div><p className="eyebrow">SEASONAL WEBSITE PERSONALITY</p><h2>Celebration <em>Mode</em></h2></div></div>
+        <p className="admin-help">The website automatically celebrates New Year's Day (1 January), International Women's Day (8 March), Zambia Independence Day (24 October) and Christmas (25 December). No settings or yearly updates are needed for these dates.</p>
+        <div className="celebration-admin-fixed">
+          <span>🎆 New Year's Day · 1 January</span>
+          <span>🌷 International Women's Day · 8 March</span>
+          <span>🇿🇲 Zambia Independence Day · 24 October</span>
+          <span>🎄 Christmas · 25 December</span>
+        </div>
+        <p className="admin-help">For celebrations with dates that move each year, Mia can switch each theme on when the occasion begins and switch it off when it ends.</p>
+        <div className="celebration-admin-options">
+          <label className="celebration-admin-toggle"><span><strong>🌙 Ramadan</strong><small>Keep the Ramadan look active for the month.</small></span><input type="checkbox" checked={celebrationSettings.ramadan_theme_enabled} onChange={(e) => toggleCelebration("ramadan_theme_enabled", e.target.checked)} /></label>
+          <label className="celebration-admin-toggle"><span><strong>✨ Eid al-Fitr</strong><small>Turn on the Eid al-Fitr look when ready.</small></span><input type="checkbox" checked={celebrationSettings.eid_fitr_theme_enabled} onChange={(e) => toggleCelebration("eid_fitr_theme_enabled", e.target.checked)} /></label>
+          <label className="celebration-admin-toggle"><span><strong>🌙 Eid al-Adha</strong><small>Independent control for Eid al-Adha.</small></span><input type="checkbox" checked={celebrationSettings.eid_adha_theme_enabled} onChange={(e) => toggleCelebration("eid_adha_theme_enabled", e.target.checked)} /></label>
+        </div>
       </section>
 
       <section className="admin-panel admin-booking-status"><div><p className="eyebrow">TEMPORARY CLOSURE</p><h2>Online bookings are <em>{bookingsOpen ? "open" : "paused"}</em></h2><p className="admin-help">Pause all new online orders whenever needed.</p></div>
