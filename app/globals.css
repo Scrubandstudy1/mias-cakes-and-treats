@@ -226,3 +226,20 @@ h2 { font-family: 'Playfair Display', serif; font-size: clamp(38px, 5vw, 58px); 
 .celebration-admin-toggle small { color:var(--muted); font-size:11px; font-weight:400; }
 .celebration-admin-toggle input { width:20px; height:20px; accent-color:#c95f8c; }
 @media(max-width:520px) { .celebration-banner { min-height:88px; gap:10px; padding:10px 14px; } .celebration-mascot { width:64px; height:64px; flex-basis:64px; } .celebration-copy strong { font-size:17px; } .celebration-copy span { font-size:10px; } }
+
+
+/* Admin dashboard section navigation */
+.admin-section-nav { max-width:1050px; margin:22px auto 28px; display:flex; flex-wrap:wrap; gap:8px; padding:10px; border:1px solid #f0bfd1; border-radius:15px; background:#fffafd; }
+.admin-section-nav button { display:flex; align-items:center; gap:8px; padding:11px 14px; border:1px solid transparent; border-radius:999px; background:transparent; color:#71304b; font:600 12px 'DM Sans',sans-serif; cursor:pointer; }
+.admin-section-nav button.active { background:#ffdce9; border-color:#e9aac2; color:#492236; }
+.admin-overview-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:12px; margin-top:22px; }
+.admin-overview-grid button { display:grid; justify-items:start; gap:7px; min-height:112px; padding:17px; border:1px solid #f0bfd1; border-radius:13px; background:#fff0f6; color:#492236; text-align:left; cursor:pointer; font:600 15px 'DM Sans',sans-serif; }
+.admin-overview-grid button strong { font-size:13px; }
+.admin-overview-grid button small { color:#765e68; font-size:11px; font-weight:400; }
+.admin-overview-status { display:flex; align-items:center; justify-content:space-between; gap:15px; margin-top:20px; padding:15px; border-radius:12px; background:#fff7fa; font-size:12px; }
+@media(max-width:700px) {
+ .admin-section-nav { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); }
+ .admin-section-nav button { justify-content:flex-start; border-radius:10px; background:#fff7fa; }
+ .admin-overview-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
+ .admin-overview-status { align-items:flex-start; flex-direction:column; }
+}
