@@ -17,6 +17,8 @@ function parseTiers(value) {
       const flavour = match[2].trim();
       return { label: size + " · " + flavour, size, flavour, price: Number(match[3]), available: true };
     }
+    const twoPart = line.match(/^([^|]+)\|(\d+(?:\.\d{1,2})?)$/);
+    if (twoPart) return { label: twoPart[1].trim(), size: twoPart[1].trim(), flavour: "", price: Number(twoPart[2]), available: true };
     const legacy = line.match(/^(\d+)\s*(?:-?\s*tier)?\s*:\s*(\d+(?:\.\d{1,2})?)$/i);
     if (legacy) return { label: Number(legacy[1]) + "-tier", size: Number(legacy[1]) + "-tier", flavour: "", price: Number(legacy[2]), available: true };
     return null;
@@ -27,7 +29,7 @@ function tierText(tiers) {
   return (Array.isArray(tiers) ? tiers : []).map((tier) => {
     const size = tier.size || tier.label || "";
     const flavour = tier.flavour || "";
-    return (flavour ? size + " | " + flavour : size.replace(/-tier$/i, "") + "-tier") + " | " + tier.price;
+    return flavour ? size + " | " + flavour + " | " + tier.price : size + " | " + tier.price;
   }).join("\n");
 }
 
