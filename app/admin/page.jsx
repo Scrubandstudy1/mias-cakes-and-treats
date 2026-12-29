@@ -8,17 +8,27 @@ const DAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", 
 
 function parseTiers(value) {
   if (!value.trim()) return [];
-  return value.split(",").map((part) => {
-    const match = part.trim().match(/^(\d+)\s*(?:-?\s*tier)?\s*:\s*(\d+(?:\.\d{1,2})?)$/i);
-    if (!match) return null;
-    return { label: Number(match[1]) + "-tier", price: Number(match[2]), available: true };
-  });
+  return value.split("\n").map((part) => {
+    const line = part.trim();
+    if (!line) return null;
+    const match = line.match(/^([^|]+)\|([^|]+)\|(\d+(?:\.\d{1,2})?)$/);
+    if (match) {
+      const size = match[1].trim();
+      const flavour = match[2].trim();
+      return { label: size + " · " + flavour, size, flavour, price: Number(match[3]), available: true };
+    }
+    const legacy = line.match(/^(\d+)\s*(?:-?\s*tier)?\s*:\s*(\d+(?:\.\d{1,2})?)$/i);
+    if (legacy) return { label: Number(legacy[1]) + "-tier", size: Number(legacy[1]) + "-tier", flavour: "", price: Number(legacy[2]), available: true };
+    return null;
+  }).filter(Boolean);
 }
 
 function tierText(tiers) {
-  return (Array.isArray(tiers) ? tiers : []).map((tier) =>
-    tier.label.replace(/-tier$/i, "") + ":" + tier.price
-  ).join(", ");
+  return (Array.isArray(tiers) ? tiers : []).map((tier) => {
+    const size = tier.size || tier.label || "";
+    const flavour = tier.flavour || "";
+    return (flavour ? size + " | " + flavour : size.replace(/-tier$/i, "") + "-tier") + " | " + tier.price;
+  }).join("\n");
 }
 
 export default function AdminPage() {
@@ -95,7 +105,7 @@ export default function AdminPage() {
     if (!newProduct.name.trim() || !newProduct.category.trim()) return;
     const tiers = parseTiers(newProduct.tiers);
     if (newProduct.tiers.trim() && (tiers.some((tier) => !tier) || tiers.length === 0)) {
-      setNotice("Cake tiers must use this format: 1:350, 2:600, 3:850 (tier:price in kwacha).");
+      setNotice("Enter one variation per line as: size | flavour | price. Example: 6-inch | Vanilla | 350.");
       return;
     }
     const { error } = await supabase.from("products").insert({
@@ -119,11 +129,11 @@ export default function AdminPage() {
 
   async function editTiers(product) {
     const current = tierText(product.tier_options);
-    const entered = window.prompt("Enter available cake tiers and prices in ZMW, e.g. 1:350, 2:600, 3:850. Leave blank to remove tier choices.", current);
+    const entered = window.prompt("Edit product variations — one per line: size | flavour | price. Example: 6-inch | Vanilla | 350. Leave blank to remove all variations.", current);
     if (entered === null) return;
     const tiers = parseTiers(entered);
     if (entered.trim() && (tiers.some((tier) => !tier) || tiers.length === 0)) {
-      setNotice("Please use the format 1:350, 2:600, 3:850.");
+      setNotice("Please use one variation per line: size | flavour | price.");
       return;
     }
     await updateProduct(product.id, { tier_options: tiers });
@@ -279,7 +289,7 @@ export default function AdminPage() {
           <label>Category<input required list="mia-categories" value={newProduct.category} onChange={(e) => setNewProduct({ ...newProduct, category: e.target.value })} placeholder="e.g. Cakes, Cookies" /><datalist id="mia-categories">{categories.map((category) => <option key={category} value={category} />)}</datalist></label>
           <label>Description<input value={newProduct.description} onChange={(e) => setNewProduct({ ...newProduct, description: e.target.value })} placeholder="Flavour, size or details" /></label>
           <label>Base price (K)<input type="number" min="0" step="0.01" value={newProduct.price} onChange={(e) => setNewProduct({ ...newProduct, price: e.target.value })} placeholder="For non-tier items" /></label>
-          <label className="admin-tier-entry">Cake tier prices (optional)<input value={newProduct.tiers} onChange={(e) => setNewProduct({ ...newProduct, tiers: e.target.value })} placeholder="1:350, 2:600, 3:850" /><small>Enter tier:price pairs in Zambian Kwacha. Mia can enable or disable each tier later.</small></label>
+          <label className="admin-tier-entry">Product variations (optional)<textarea rows="3" value={newProduct.tiers} onChange={(e) => setNewProduct({ ...newProduct, tiers: e.target.value })} placeholder={"6-inch | Vanilla | 350\n8-inch | Chocolate | 520"} /><small>One option per line: size | flavour | price in Zambian Kwacha. Add as many as you need.</small></label>
           <button className="button button-dark">Add menu item</button>
         </form>
         <div className="admin-list">
@@ -287,9 +297,9 @@ export default function AdminPage() {
           {products.map((product) => <div className="admin-product admin-product-column" key={product.id}>
             <div className="admin-product-main"><div><strong>{product.name}</strong><small>{product.category || "Other Treats"} · {product.description || "No description"} · {product.price === null ? "Price on request" : "K" + Number(product.price).toFixed(2)}</small></div>
               <div className="admin-actions"><button onClick={() => updateProduct(product.id, { is_available: !product.is_available })}>{product.is_available ? "Hide item" : "Show item"}</button><button className="danger" onClick={() => removeProduct(product.id)}>Remove</button></div></div>
-            {(product.tier_options || []).length > 0 || (product.category || "").toLowerCase() === "cakes" ? <div className="admin-tier-list"><div className="admin-tier-heading"><strong>Cake tier options</strong><button className="admin-save" onClick={() => editTiers(product)}>Edit tiers & prices</button></div>
+            {true ? <div className="admin-tier-list"><div className="admin-tier-heading"><strong>Product variations</strong><button className="admin-save" onClick={() => editTiers(product)}>Edit variations & prices</button></div>
               {(product.tier_options || []).map((tier, index) => <label className="admin-tier-toggle" key={tier.label + index}><input type="checkbox" checked={tier.available !== false} onChange={(e) => toggleTier(product, index, e.target.checked)} /><span>{tier.label}</span><b>K{Number(tier.price).toFixed(2)}</b></label>)}
-              {(product.tier_options || []).length === 0 && <small>No tier options set yet. Add them with “Edit tiers & prices”.</small>}
+              {(product.tier_options || []).length === 0 && <small>No variations added yet. Add sizes, flavours and prices with “Edit variations & prices”.</small>}
             </div> : null}
           </div>)}
         </div>
