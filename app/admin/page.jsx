@@ -10,7 +10,7 @@ function parseTiers(value) {
   if (!value.trim()) return [];
   return value.split("\n").map((part) => {
     const line = part.trim();
-    if (!line) return null;
+    if (!line) return undefined;
     const match = line.match(/^([^|]+)\|([^|]+)\|(\d+(?:\.\d{1,2})?)$/);
     if (match) {
       const size = match[1].trim();
@@ -20,7 +20,7 @@ function parseTiers(value) {
     const legacy = line.match(/^(\d+)\s*(?:-?\s*tier)?\s*:\s*(\d+(?:\.\d{1,2})?)$/i);
     if (legacy) return { label: Number(legacy[1]) + "-tier", size: Number(legacy[1]) + "-tier", flavour: "", price: Number(legacy[2]), available: true };
     return null;
-  }).filter(Boolean);
+  }).filter((item) => item !== undefined);
 }
 
 function tierText(tiers) {
