@@ -152,16 +152,10 @@ drop policy if exists "Admins manage variations" on public.product_variations;
 create policy "Admins manage variations" on public.product_variations
   for all to authenticated using (public.is_admin()) with check (public.is_admin());
 
--- Customers can submit an order request. They cannot read or alter orders.
+-- Public clients cannot write orders directly. A validated server endpoint
+-- will create orders using a server-only service-role client.
 drop policy if exists "Public submit order requests" on public.orders;
-create policy "Public submit order requests" on public.orders
-  for insert to anon, authenticated
-  with check (
-    status = 'pending'
-    and admin_notes is null
-    and confirmed_at is null
-    and total_amount >= 0
-  );
+drop policy if exists "Public submit order items" on public.order_items;
 drop policy if exists "Admins manage orders" on public.orders;
 create policy "Admins manage orders" on public.orders
   for all to authenticated using (public.is_admin()) with check (public.is_admin());
